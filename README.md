@@ -180,6 +180,23 @@ another agent (the Telegram supervisor in `supervisor-agent`) can call the calen
   and discards it otherwise, so the confirmation gate is enforced in this repo, not in any LLM.
 - Errors come back as `ERROR: ...` text so the calling model can relay them.
 
+## 3c. The owner's Board (JSON)
+
+`outlook-calendar board ...` is the front end of the owner's Board (ram-agent Checker Mode, owner's
+decision of 5 Dec 2026). It prints one JSON object (`ok`, `text`, ...) and exits 1 unless `ok`.
+
+```bash
+uv run outlook-calendar board events --days 8         # read-only, primary calendar, by day
+uv run outlook-calendar board create --subject=Lunch --day=2026-12-06 --time=12:30 --duration=45
+uv run outlook-calendar board create --subject=Offsite --day=2026-12-08 --all-day
+uv run outlook-calendar board delete --event-id=<id>
+```
+
+The owner's click on the Board is the approval: `create` and `delete` make the same draft as the
+MCP tools (`agent_api`) and confirm it with `yes` in one step, so every rule above (read-only
+scopes, recurring events, past times, conflicts in the preview, the audit log) still applies.
+Input is strict (YYYY-MM-DD, HH:MM, 5 to 720 minutes); nothing is guessed.
+
 ## 4. Development
 
 ```bash

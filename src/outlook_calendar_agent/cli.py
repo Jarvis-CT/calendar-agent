@@ -253,6 +253,65 @@ def mcp() -> None:
     mcp_main()
 
 
+board_app = typer.Typer(
+    help=(
+        "JSON for the owner's Board. A write is the owner's click on the Board: the same draft "
+        "as Jarvis's MCP tools, confirmed in one step."
+    ),
+    no_args_is_help=True,
+)
+app.add_typer(board_app, name="board")
+
+
+def _board_out(run: Callable[[], dict[str, Any]]) -> None:
+    """Print one JSON object; exit 1 unless it says ok. Never a traceback."""
+    import json
+
+    try:
+        payload = run()
+    except AgentError as exc:
+        payload = {"ok": False, "text": exc.message + (f" ({exc.hint})" if exc.hint else "")}
+    echo(json.dumps(payload, ensure_ascii=False))
+    if not payload.get("ok"):
+        raise typer.Exit(code=1)
+
+
+@board_app.command("events")
+def board_events(
+    days: Annotated[int, typer.Option("--days", min=1, max=31, help="Today plus N-1 days.")] = 8,
+) -> None:
+    """Read-only: the primary calendar by day."""
+    from . import board
+
+    _board_out(lambda: board.events(runtime.get_runtime(), days))
+
+
+@board_app.command("create")
+def board_create(
+    subject: Annotated[str, typer.Option("--subject")] = "",
+    day: Annotated[str, typer.Option("--day", help="YYYY-MM-DD")] = "",
+    time: Annotated[str, typer.Option("--time", help="HH:MM, 24-hour")] = "",
+    duration: Annotated[int, typer.Option("--duration", help="Minutes.")] = 60,
+    all_day: Annotated[bool, typer.Option("--all-day")] = False,
+) -> None:
+    """Add an event (the owner clicked Add on the Board)."""
+    from . import board
+
+    _board_out(
+        lambda: board.create(
+            runtime.get_runtime(), subject, day=day, time=time, duration=duration, all_day=all_day
+        )
+    )
+
+
+@board_app.command("delete")
+def board_delete(event_id: Annotated[str, typer.Option("--event-id")] = "") -> None:
+    """Delete one event (the owner clicked Delete on the Board)."""
+    from . import board
+
+    _board_out(lambda: board.delete(runtime.get_runtime(), event_id))
+
+
 def main() -> None:
     try:
         app()
