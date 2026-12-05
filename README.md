@@ -37,7 +37,7 @@ It lives in `.env` (gitignored) and is never printed or logged.
 ## 2. Local setup
 
 ```bash
-cd ~/agents/outlook-calendar-agent
+cd ~/jarvis-ct/outlook-calendar-agent
 uv sync
 cp .env.example .env
 $EDITOR .env            # set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
@@ -171,9 +171,31 @@ another agent (the Telegram supervisor in `supervisor-agent`) can call the calen
 - Date and time arguments are the user's own phrases ("next Tuesday 2pm", "5 Oct to 9 Oct") and
   are resolved deterministically by `dates.py`; vague phrases come back as `QUESTION: ...`.
 - `draft_*` tools never write. They return the preview and a draft id.
+- An event without times is an all-day event: "full day 7 Nov", "7 Nov all day", a span such as
+  "7 Nov to 19 Nov" (or "7-19 Nov"), a first day with a last day as `end`, or `all_day=true`.
+  It is stored as dates, not times; conflicts are not checked for it; and `draft_update_event`
+  moves it by day ("12 Nov") without ever giving it a time. A bare day ("7 Nov") still asks
+  for the time, because it is more likely an appointment than a whole day.
 - `confirm_draft(draft_id, user_reply)` applies the draft only when `user_reply` is the single word `yes`
   and discards it otherwise, so the confirmation gate is enforced in this repo, not in any LLM.
 - Errors come back as `ERROR: ...` text so the calling model can relay them.
+
+## 3c. The owner's Board (JSON)
+
+`outlook-calendar board ...` is the front end of the owner's Board (ram-agent Checker Mode, owner's
+decision of 5 Dec 2026). It prints one JSON object (`ok`, `text`, ...) and exits 1 unless `ok`.
+
+```bash
+uv run outlook-calendar board events --days 8         # read-only, primary calendar, by day
+uv run outlook-calendar board create --subject=Lunch --day=2026-12-06 --time=12:30 --duration=45
+uv run outlook-calendar board create --subject=Offsite --day=2026-12-08 --all-day
+uv run outlook-calendar board delete --event-id=<id>
+```
+
+The owner's click on the Board is the approval: `create` and `delete` make the same draft as the
+MCP tools (`agent_api`) and confirm it with `yes` in one step, so every rule above (read-only
+scopes, recurring events, past times, conflicts in the preview, the audit log) still applies.
+Input is strict (YYYY-MM-DD, HH:MM, 5 to 720 minutes); nothing is guessed.
 
 ## 4. Development
 
